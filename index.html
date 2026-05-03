@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Import Export Wizard — Prototype</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif; background: #F3F4F6; color: #111827; font-size: 14px; }
+
+    :root {
+      --blue: #1B4DFF;
+      --blue-light: #EBF0FF;
+      --blue-dark: #1240D6;
+      --red: #DC2626;
+      --red-light: #FEE2E2;
+      --green: #16A34A;
+      --green-light: #DCFCE7;
+      --amber: #D97706;
+      --amber-light: #FEF3C7;
+      --purple: #7C3AED;
+      --purple-light: #EDE9FE;
+      --gray: #6B7280;
+      --gray-light: #F9FAFB;
+      --border: #E5E7EB;
+    }
+
+    /* ─── CHROME ─────────────────────────────────────── */
+    .chrome { display: flex; flex-direction: column; height: 100vh; }
+
+    .topbar {
+      background: white;
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 52px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+      z-index: 10;
+    }
+    .logo { font-size: 18px; font-weight: 800; color: var(--blue); letter-spacing: -0.5px; }
+    .topbar-sep { width: 1px; height: 20px; background: var(--border); }
+    .breadcrumb { font-size: 13px; color: var(--gray); }
+    .breadcrumb span { color: #374151; font-weight: 500; }
+
+    .milestone-bar {
+      background: white;
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      display: flex;
+      gap: 0;
+      flex-shrink: 0;
+    }
+    .m-tab {
+      padding: 14px 18px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      color: var(--gray);
+      transition: all .15s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .m-tab .badge {
+      font-size: 10px;
+      font-weight: 700;
+      background: #E5E7EB;
+      color: #374151;
+      border-radius: 10px;
+      padding: 1px 6px;
+    }
+    .m-tab.active { border-bottom-color: var(--blue); color: var(--blue); }
+    .m-tab.active .badge { background: var(--blue-light); color: var(--blue); }
+    .m-tab:hover:not(.active) { color: #374151; }
+
+    .main { flex: 1; overflow-y: auto; }
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    /* ─── PAGE SHELL ─────────────────────────────────── */
+    .page-header {
+      background: white;
+      border-bottom: 1px solid var(--border);
+      padding: 20px 32px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .page-title { font-size: 20px; font-weight: 700; }
+    .page-sub { font-size: 13px; color: var(--gray); margin-top: 3px; }
+    .page-body { padding: 24px 32px; }
+
+    /* ─── IMPORT RESULT BANNER ───────────────────────── */
+    .import-banner {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .import-banner .icon-wrap {
+      width: 40px; height: 40px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-size: 18px;
+    }
+    .icon-warn { background: var(--amber-light); }
+    .icon-ok { background: var(--green-light); }
+    .import-banner-info { flex: 1; }
+    .import-banner-title { font-size: 14px; font-weight: 600; }
+    .import-banner-sub { font-size: 12px; color: var(--gray); margin-top: 2px; }
+    .banner-actions { display: flex; gap: 8px; }
+
+    /* ─── APP OVERVIEW CARD ──────────────────────────── */
+    .app-card {
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .app-card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .app-name { font-size: 15px; font-weight: 600; }
+    .app-meta { font-size: 12px; color: var(--gray); display: flex; gap: 12px; margin-top: 4px; }
+    .app-meta-item { display: flex; align-items: center; gap: 4px; }
+    .entry-point-btn {
+      font-size: 12px; font-weight: 500;
+      background: var(--blue-light); color: var(--blue);
+      border: 1px solid #BFDBFE; border-radius: 5px;
+      padding: 5px 10px; cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .entry-point-btn:hover { background: #DBEAFE; }
+
+    /* ─── BUTTONS ─────────────────────────────────────── */
+    .btn {
+      padding: 8px 14px; border-radius: 6px; font-size: 13px;
+      font-weight: 500; cursor: pointer; border: none;
+      display: inline-flex; align-items: center; gap: 6px;
+      transition: all .15s;
+    }
+    .btn-primary { background: var(--blue); color: white; }
+    .btn-primary:hover:not(:disabled) { background: var(--blue-dark); }
+    .btn-secondary { background: white; color: #374151; border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--gray-light); }
+    .btn-danger { background: var(--red); color: white; }
+    .btn-ghost { background: transparent; color: var(--gray); padding: 6px 8px; }
+    .btn-ghost:hover { background: var(--gray-light); color: #374151; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* ─── MODAL ───────────────────────────────────────── */
+    .overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 200; padding: 20px;
+    }
+    .overlay.hidden { display: none; }
+
+    .modal {
+      background: white; border-radius: 10px;
+      width: 860px; max-width: 100%;
+      max-height: 88vh;
+      display: flex; flex-direction: column;
+      box-shadow: 0 24px 80px rgba(0,0,0,.3);
+    }
+    .modal-wide { width: 1040px; }
+
+    .modal-hd {
+      padding: 18px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: flex-start; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .modal-hd-left { display: flex; align-items: center; gap: 12px; }
+    .modal-hd-icon {
+      width: 36px; height: 36px; border-radius: 8px;
+      background: var(--blue-light); color: var(--blue);
+      display: flex; align-items: center; justify-content: center; font-size: 16px;
+    }
+    .modal-title { font-size: 15px; font-weight: 700; }
+    .modal-subtitle { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+    .modal-body { flex: 1; overflow-y: auto; }
+    .modal-ft {
+      padding: 14px 24px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .modal-ft-left { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--gray); }
+    .modal-ft-right { display: flex; gap: 8px; }
+
+    /* ─── FILTER BAR ─────────────────────────────────── */
+    .filter-bar {
+      padding: 10px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex; gap: 6px; flex-wrap: wrap;
+      background: var(--gray-light);
+      flex-shrink: 0;
+    }
+    .chip {
+      padding: 4px 10px; border-radius: 20px; font-size: 12px;
+      font-weight: 500; cursor: pointer;
+      border: 1px solid var(--border); background: white;
+      color: var(--gray); transition: all .12s;
+      display: flex; align-items: center; gap: 4px;
+    }
+    .chip:hover { border-color: #9CA3AF; color: #374151; }
+    .chip.active { background: var(--blue-light); border-color: var(--blue); color: var(--blue); }
+    .chip .cnt {
+      background: var(--red); color: white;
+      border-radius: 10px; padding: 0 5px; font-size: 10px; font-weight: 700;
+    }
+    .chip.active .cnt { background: var(--blue); }
+
+    /* ─── REF GROUPS ─────────────────────────────────── */
+    .ref-group { border-bottom: 1px solid var(--border); }
+    .ref-group-hd {
+      padding: 10px 24px; background: var(--gray-light);
+      display: flex; align-items: center; gap: 10px;
+      cursor: pointer; user-select: none;
+    }
+    .ref-group-hd:hover { background: #F0F1F3; }
+    .rg-icon {
+      width: 26px; height: 26px; border-radius: 6px;
+      background: var(--red-light); display: flex; align-items: center;
+      justify-content: center; font-size: 13px; flex-shrink: 0;
+    }
+    .rg-title { font-size: 13px; font-weight: 600; flex: 1; }
+    .rg-missing { font-size: 11px; color: var(--gray); }
+    .rg-count { font-size: 11px; font-weight: 600; color: var(--red); background: var(--red-light); padding: 1px 7px; border-radius: 10px; }
+    .rg-chevron { color: var(--gray); font-size: 11px; transition: transform .2s; }
+    .rg-chevron.open { transform: rotate(90deg); }
+
+    .ref-items { display: none; }
+    .ref-items.open { display: block; }
+
+    .ref-item {
+      padding: 9px 24px 9px 52px;
+      display: flex; align-items: center; gap: 10px;
+      border-bottom: 1px solid #F3F4F6;
+    }
+    .ref-item:last-child { border-bottom: none; }
+    .ref-item-type { font-size: 12px; color: var(--gray); width: 16px; text-align: center; }
+    .ref-item-info { flex: 1; min-width: 0; }
+    .ref-item-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ref-item-loc { font-size: 11px; color: var(--gray); margin-top: 1px; }
+    .ref-item-link { font-size: 11px; color: var(--blue); cursor: pointer; white-space: nowrap; }
+    .ref-item-link:hover { text-decoration: underline; }
+
+    /* ─── STATUS BADGES ──────────────────────────────── */
+    .sbadge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600;
+      white-space: nowrap;
+    }
+    .sbadge-broken { background: var(--red-light); color: #991B1B; }
+    .sbadge-pending { background: var(--amber-light); color: #92400E; }
+    .sbadge-mapped { background: var(--green-light); color: #166534; }
+    .sbadge-auto { background: var(--purple-light); color: #5B21B6; }
+
+    .auto-tag {
+      font-size: 9px; font-weight: 800; letter-spacing: .05em;
+      background: var(--purple-light); color: var(--purple);
+      border-radius: 6px; padding: 1px 5px; text-transform: uppercase;
+    }
+
+    /* ─── MAPPING TABLE ──────────────────────────────── */
+    .mtable { width: 100%; border-collapse: collapse; }
+    .mtable th {
+      padding: 9px 12px; text-align: left; font-size: 11px;
+      font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+      color: var(--gray); background: var(--gray-light);
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    .mtable td { padding: 9px 12px; border-bottom: 1px solid #F3F4F6; vertical-align: middle; }
+    .mtable tr:hover td { background: #FAFAFA; }
+    .mtable tr.group-hd td {
+      background: var(--gray-light); font-weight: 600; font-size: 12px;
+      color: #374151; padding: 8px 12px; border-bottom: 1px solid var(--border);
+    }
+
+    .mselect {
+      border: 1px solid var(--border); border-radius: 5px;
+      padding: 5px 8px; font-size: 12px; background: white;
+      cursor: pointer; width: 180px;
+      font-family: inherit;
+    }
+    .mselect:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-light); }
+    .mselect.has-value { border-color: var(--amber); }
+    .mselect.is-mapped { border-color: var(--green); }
+
+    /* ─── PROGRESS ───────────────────────────────────── */
+    .prog-row { display: flex; align-items: center; gap: 10px; font-size: 12px; }
+    .prog-track { flex: 1; height: 5px; background: #E5E7EB; border-radius: 3px; }
+    .prog-fill { height: 100%; border-radius: 3px; background: var(--blue); transition: width .4s; }
+
+    /* ─── SUCCESS STATE ──────────────────────────────── */
+    .success-state { text-align: center; padding: 52px 24px; }
+    .success-icon {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: var(--green-light); font-size: 26px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px;
+    }
+    .success-title { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+    .success-sub { font-size: 13px; color: var(--gray); }
+
+    /* ─── CALLOUTS ───────────────────────────────────── */
+    .callout { border-radius: 7px; padding: 11px 14px; display: flex; gap: 10px; font-size: 13px; margin: 14px 24px; }
+    .callout-info { background: #EFF6FF; border: 1px solid #BFDBFE; color: #1E40AF; }
+    .callout-warn { background: var(--amber-light); border: 1px solid #FCD34D; color: #92400E; }
+    .callout-purple { background: var(--purple-light); border: 1px solid #C4B5FD; color: #5B21B6; }
+    .callout-red { background: var(--red-light); border: 1px solid #FCA5A5; color: #991B1B; }
+    .callout-icon { flex-shrink: 0; font-size: 15px; }
+
+    /* ─── ADMIN SETTINGS TOGGLE ──────────────────────── */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .toggle-info .t-label { font-weight: 600; font-size: 13px; }
+    .toggle-info .t-desc { font-size: 12px; color: var(--gray); margin-top: 2px; }
+    .toggle {
+      position: relative; width: 40px; height: 22px;
+      background: #D1D5DB; border-radius: 11px; cursor: pointer;
+      transition: background .2s; flex-shrink: 0;
+    }
+    .toggle.on { background: var(--blue); }
+    .toggle-knob {
+      position: absolute; top: 3px; left: 3px;
+      width: 16px; height: 16px; border-radius: 50%;
+      background: white; transition: transform .2s;
+      box-shadow: 0 1px 3px rgba(0,0,0,.2);
+    }
+    .toggle.on .toggle-knob { transform: translateX(18px); }
+
+    /* ─── PRINT VIEW ─────────────────────────────────── */
+    .print-panel {
+      background: white; border: 1px solid var(--border); border-radius: 8px;
+      margin: 16px 24px; padding: 20px;
+    }
+    .print-panel-hd { font-size: 13px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .print-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .print-table th { background: #F3F4F6; padding: 7px 10px; text-align: left; font-weight: 600; border: 1px solid var(--border); }
+    .print-table td { padding: 7px 10px; border: 1px solid var(--border); }
+
+    /* ─── MISC ───────────────────────────────────────── */
+    .divider { height: 1px; background: var(--border); margin: 16px 0; }
+    .flex { display: flex; }
+    .gap8 { gap: 8px; }
+    .items-center { align-items: center; }
+    .hidden { display: none !important; }
+    .text-gray { color: var(--gray); }
+    .text-sm { font-size: 12px; }
+    .font-semibold { font-weight: 600; }
+    .mr-auto { margin-right: auto; }
+    .tip {
+      position: relative; display: inline-block;
+    }
+    .tip .tiptext {
+      visibility: hidden; background: #1F2937; color: white;
+      font-size: 11px; border-radius: 5px; padding: 5px 8px;
+      position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%);
+      white-space: nowrap; z-index: 300;
+      box-shadow: 0 2px 8px rgba(0,0,0,.3);
+    }
+    .tip:hover .tiptext { visibility: visible; }
+
+    /* ─── SCENARIOS EXPLAINER ────────────────────────── */
+    .scenario-bar {
+      background: #1F2937; color: white;
+      padding: 8px 24px; font-size: 12px;
+      display: flex; align-items: center; gap: 12px;
+      flex-shrink: 0;
+    }
+    .scenario-label { font-weight: 700; color: #9CA3AF; text-transform: uppercase; font-size: 10px; letter-spacing: .05em; }
+    .scenario-desc { flex: 1; }
+  </style>
+</head>
+<body>
+
+<div class="chrome">
+
+  <!-- ── TOP BAR ─────────────────────────────────────── -->
+  <div class="topbar">
+    <div class="logo">tulip</div>
+    <div class="topbar-sep"></div>
+    <div class="breadcrumb">App Library › <span>Quality Inspection v2.3</span></div>
+  </div>
+
+  <!-- ── MILESTONE TABS ─────────────────────────────── -->
+  <div class="milestone-bar">
+    <div class="m-tab active" onclick="showPane('m1', this)">
+      M1 — Extended Error Modal <span class="badge">Post-import scan</span>
+    </div>
+    <div class="m-tab" onclick="showPane('m2', this)">
+      M2 — Import Export Wizard <span class="badge">Remapping + audit</span>
+    </div>
+    <div class="m-tab" onclick="showPane('m3', this)">
+      M3 — Smart Mapper <span class="badge">Auto-fill + guardrails</span>
+    </div>
+  </div>
+
+  <!-- ── SCENARIO BAR ───────────────────────────────── -->
+  <div class="scenario-bar" id="scenario-bar">
+    <span class="scenario-label">Scenario</span>
+    <span class="scenario-desc" id="scenario-text">
+      An app builder just imported "Quality Inspection v2.3" from dev.tulip.co → production.tulip.co. Import completed successfully — broken references discovered.
+    </span>
+  </div>
+
+  <!-- ── MAIN ───────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- ══════════════════════════════════════════════
+         M1 — EXTENDED ERROR MODAL
+    ══════════════════════════════════════════════════ -->
+    <div class="pane active" id="pane-m1">
+      <div class="page-header">
+        <div>
+          <div class="page-title">App Library</div>
+          <div class="page-sub">Manage and publish your Tulip apps</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-secondary" onclick="showM1Modal('clean')">▶ Demo: No Issues Found</button>
+          <button class="btn btn-primary" onclick="showM1Modal('errors')">▶ Demo: Import With Errors</button>
+        </div>
+      </div>
+
+      <div class="page-body">
+        <!-- Import result banner -->
+        <div class="import-banner" id="m1-banner-errors">
+          <div class="icon-wrap icon-warn">⚠️</div>
+          <div class="import-banner-info">
+            <div class="import-banner-title">Import completed — 14 broken references found</div>
+            <div class="import-banner-sub">Quality Inspection v2.3 · Imported from dev.tulip.co · Just now · Dev version</div>
+          </div>
+          <div class="banner-actions">
+            <button class="btn btn-secondary btn-sm" onclick="dismissBanner('m1-banner-errors')">Dismiss</button>
+            <button class="btn btn-primary btn-sm" onclick="showM1Modal('errors')">Review Issues</button>
+          </div>
+        </div>
+
+        <div class="import-banner hidden" id="m1-banner-clean">
+          <div class="icon-wrap icon-ok">✅</div>
+          <div class="import-banner-info">
+            <div class="import-banner-title">Import completed — No broken references found</div>
+            <div class="import-banner-sub">Quality Inspection v2.3 · Imported from dev.tulip.co · Just now · Dev version</div>
+          </div>
+          <div class="banner-actions">
+            <button class="btn btn-secondary btn-sm" onclick="dismissBanner('m1-banner-clean')">Dismiss</button>
+            <button class="btn btn-primary btn-sm" onclick="showM1Modal('clean')">View Details</button>
+          </div>
+        </div>
+
+        <div class="app-card">
+          <div class="app-card-header">
+            <div>
+              <div class="app-name">Quality Inspection v2.3</div>
+              <div class="app-meta">
+                <span class="app-meta-item">📅 Imported just now</span>
+                <span class="app-meta-item">📦 From dev.tulip.co</span>
+                <span class="app-meta-item">⚠️ 14 broken references</span>
+              </div>
+            </div>
+            <div>
+              <button class="btn btn-primary btn-sm" onclick="showM1Modal('errors')">Review Broken References</button>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--gray);">Development version · Last edited: Just now</div>
+        </div>
+
+        <div class="app-card">
+          <div class="app-card-header">
+            <div>
+              <div class="app-name">Batch Tracking App</div>
+              <div class="app-meta">
+                <span class="app-meta-item">📅 Edited 3 days ago</span>
+                <span class="app-meta-item">✅ No issues</span>
+              </div>
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--gray);">Development version</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         M2 — IMPORT EXPORT WIZARD
+    ══════════════════════════════════════════════════ -->
+    <div class="pane" id="pane-m2">
+      <div class="page-header">
+        <div>
+          <div class="page-title">App Overview — Quality Inspection v2.3</div>
+          <div class="page-sub">Manage versions, exports, and the Import Export Wizard</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-secondary btn-sm" onclick="showM2Modal()">🗺 Import Export Wizard</button>
+          <button class="btn btn-secondary btn-sm">⬇ Export Dev Version</button>
+          <button class="btn btn-primary btn-sm">Publish</button>
+        </div>
+      </div>
+
+      <div class="page-body">
+        <div class="import-banner">
+          <div class="icon-wrap icon-warn">⚠️</div>
+          <div class="import-banner-info">
+            <div class="import-banner-title">Import completed — 14 broken references require remapping</div>
+            <div class="import-banner-sub">Quality Inspection v2.3 · Imported from dev.tulip.co · Just now · Old source names are now available for reference.</div>
+          </div>
+          <div class="banner-actions">
+            <button class="btn btn-primary btn-sm" onclick="showM2Modal()">Open Wizard</button>
+          </div>
+        </div>
+
+        <div class="app-card">
+          <div class="app-card-header">
+            <div>
+              <div class="app-name">Quick Actions</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <div class="entry-point-btn" onclick="showM2Modal()">🗺 Import Export Wizard <span style="font-size:10px;background:var(--red);color:white;border-radius:8px;padding:0 5px;">14</span></div>
+            <div class="entry-point-btn">⬇ Export Dev Version</div>
+            <div class="entry-point-btn">📋 Version History</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════
+         M3 — SMART MAPPER
+    ══════════════════════════════════════════════════ -->
+    <div class="pane" id="pane-m3">
+      <div class="page-header">
+        <div>
+          <div class="page-title">App Overview — Quality Inspection v2.4</div>
+          <div class="page-sub">Re-import of an already-mapped app — Smart Mapper remembers previous mappings</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-secondary btn-sm" onclick="showM3Modal()">🗺 Import Export Wizard</button>
+          <button class="btn btn-secondary btn-sm">⬇ Export Dev Version</button>
+          <div class="tip">
+            <button class="btn btn-primary btn-sm" id="m3-publish-btn" disabled>Publish</button>
+            <span class="tiptext">Resolve all broken references before publishing</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-body">
+        <div class="import-banner">
+          <div class="icon-wrap" style="background:var(--purple-light);font-size:18px;">🧠</div>
+          <div class="import-banner-info">
+            <div class="import-banner-title">Smart Mapper found previous mappings — 11 of 14 auto-filled</div>
+            <div class="import-banner-sub">Quality Inspection v2.4 · Re-import from dev.tulip.co · Smart Mapper applied mappings from v2.3. Review and save to apply.</div>
+          </div>
+          <div class="banner-actions">
+            <button class="btn btn-primary btn-sm" onclick="showM3Modal()">Review &amp; Save</button>
+          </div>
+        </div>
+
+        <div class="callout callout-red">
+          <span class="callout-icon">🔒</span>
+          <div><strong>Publishing blocked</strong> — Your workspace admin requires all broken references to be resolved before publishing. Open the Import Export Wizard to complete remapping.</div>
+        </div>
+
+        <div class="app-card">
+          <div style="margin-bottom:12px;font-weight:600;font-size:13px;">Admin Settings — Workspace Guardrails</div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="t-label">Block publishing with unresolved broken references</div>
+              <div class="t-desc">Regulated customers: prevents publishing apps with unmapped assets</div>
+            </div>
+            <div class="toggle on" id="m3-admin-toggle" onclick="toggleAdmin()">
+              <div class="toggle-knob"></div>
+            </div>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="t-label">Auto-apply Smart Mapper on re-import</div>
+              <div class="t-desc">Automatically populate New Mapping from prior verified mappings</div>
+            </div>
+            <div class="toggle on">
+              <div class="toggle-knob"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /.main -->
+</div><!-- /.chrome -->
+
+
+<!-- ════════════════════════════════════════════════════
+     M1 MODAL — Extended Error Modal
+════════════════════════════════════════════════════════ -->
+<div class="overlay hidden" id="overlay-m1">
+  <div class="modal" id="modal-m1">
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-hd-icon">⚠️</div>
+        <div>
+          <div class="modal-title">Broken References</div>
+          <div class="modal-subtitle" id="m1-modal-sub">Quality Inspection v2.3 · 14 broken references · Imported just now</div>
+        </div>
+      </div>
+      <button class="btn btn-ghost" onclick="closeModal('overlay-m1')">✕</button>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar" id="m1-filter-bar">
+      <div class="chip active" onclick="filterM1('all', this)">All <span class="cnt" id="cnt-all">14</span></div>
+      <div class="chip" onclick="filterM1('machines', this)">🔧 Machines <span class="cnt">6</span></div>
+      <div class="chip" onclick="filterM1('stations', this)">📍 Stations <span class="cnt">3</span></div>
+      <div class="chip" onclick="filterM1('users', this)">👤 User Groups <span class="cnt">1</span></div>
+      <div class="chip" onclick="filterM1('crossapp', this)">🔗 Cross-App <span class="cnt">2</span></div>
+      <div class="chip" onclick="filterM1('analytics', this)">📊 Analytics <span class="cnt">1</span></div>
+      <div class="chip" onclick="filterM1('edge', this)">📡 Edge Devices <span class="cnt">1</span></div>
+    </div>
+
+    <!-- Body -->
+    <div class="modal-body" id="m1-modal-body">
+
+      <!-- SUCCESS STATE (hidden by default) -->
+      <div class="success-state hidden" id="m1-success">
+        <div class="success-icon">✅</div>
+        <div class="success-title">No issues found</div>
+        <div class="success-sub">All references in this app are mapped correctly. Ready to publish.</div>
+      </div>
+
+      <!-- MACHINES group -->
+      <div class="ref-group" data-type="machines">
+        <div class="ref-group-hd" onclick="toggleGroup(this)">
+          <div class="rg-icon">🔧</div>
+          <div class="rg-title">Machines</div>
+          <div class="rg-missing">Missing on this instance: <strong>Injection Molding Line 1</strong></div>
+          <div class="rg-count">6</div>
+          <div class="rg-chevron open">▶</div>
+        </div>
+        <div class="ref-items open">
+          <div class="ref-item">
+            <div class="ref-item-type">⚡</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">On Machine Attribute Change</div>
+              <div class="ref-item-loc">Step 2: Machine Monitor › Attribute Trigger</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 2 › Attribute Trigger')">Open in Editor ↗</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-item-type">⚡</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">On Machine Status Change</div>
+              <div class="ref-item-loc">Step 2: Machine Monitor › Status Trigger</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 2 › Status Trigger')">Open in Editor ↗</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-item-type">🟦</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">Machine Status Widget</div>
+              <div class="ref-item-loc">Step 2: Machine Monitor › Widget</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 2 › Machine Status Widget')">Open in Editor ↗</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-item-type">🟦</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">Machine Timeline Widget</div>
+              <div class="ref-item-loc">Step 3: OEE Dashboard › Widget</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 3 › Machine Timeline Widget')">Open in Editor ↗</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-item-type">📦</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">machineRef (Variable)</div>
+              <div class="ref-item-loc">App Variable · Missing default value</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('App Variables › machineRef')">Open in Editor ↗</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-item-type">📦</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">currentStationId (Variable)</div>
+              <div class="ref-item-loc">App Variable · Missing default value</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('App Variables › currentStationId')">Open in Editor ↗</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STATIONS group -->
+      <div class="ref-group" data-type="stations">
+        <div class="ref-group-hd" onclick="toggleGroup(this)">
+          <div class="rg-icon">📍</div>
+          <div class="rg-title">Stations</div>
+          <div class="rg-missing">Missing on this instance: <strong>QC Station A, Assembly Line 2</strong></div>
+          <div class="rg-count">3</div>
+          <div class="rg-chevron">▶</div>
+        </div>
+        <div class="ref-items">
+          <div class="ref-item">
+            <div class="ref-item-type">⚡</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">On Complete at Station</div>
+              <div class="ref-item-loc">Step 1: Inspection Form › Completion Trigger</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 1 › Completion Trigger')">Open in Editor ↗</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-item-type">⚡</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">On Complete at Station</div>
+              <div class="ref-item-loc">Step 4: Final Sign-off › Completion Trigger</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 4 › Completion Trigger')">Open in Editor ↗</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-item-type">⚡</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">Navigate to Station</div>
+              <div class="ref-item-loc">Step 5: Handoff › Navigation Trigger</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 5 › Navigation Trigger')">Open in Editor ↗</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- USER GROUPS group -->
+      <div class="ref-group" data-type="users">
+        <div class="ref-group-hd" onclick="toggleGroup(this)">
+          <div class="rg-icon">👤</div>
+          <div class="rg-title">User Groups</div>
+          <div class="rg-missing">Missing on this instance: <strong>QC Approvers</strong></div>
+          <div class="rg-count">1</div>
+          <div class="rg-chevron">▶</div>
+        </div>
+        <div class="ref-items">
+          <div class="ref-item">
+            <div class="ref-item-type">🟦</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">E-Signature Widget</div>
+              <div class="ref-item-loc">Step 4: Final Sign-off › Approval Widget</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 4 › E-Signature Widget')">Open in Editor ↗</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CROSS-APP group -->
+      <div class="ref-group" data-type="crossapp">
+        <div class="ref-group-hd" onclick="toggleGroup(this)">
+          <div class="rg-icon">🔗</div>
+          <div class="rg-title">Cross-App References</div>
+          <div class="rg-missing">Missing on this instance: <strong>Batch Tracking App</strong></div>
+          <div class="rg-count">2</div>
+          <div class="rg-chevron">▶</div>
+        </div>
+        <div class="ref-items">
+          <div class="ref-item">
+            <div class="ref-item-type">⚡</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">Navigate to App: Batch Tracking</div>
+              <div class="ref-item-loc">Step 1: Inspection Form › Navigation Trigger</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 1 › Navigation Trigger')">Open in Editor ↗</div>
+          </div>
+          <div class="ref-item">
+            <div class="ref-item-type">⚡</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">Create Record in Batch App</div>
+              <div class="ref-item-loc">Step 5: Handoff › Data Trigger</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 5 › Data Trigger')">Open in Editor ↗</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ANALYTICS group -->
+      <div class="ref-group" data-type="analytics">
+        <div class="ref-group-hd" onclick="toggleGroup(this)">
+          <div class="rg-icon">📊</div>
+          <div class="rg-title">Analytics</div>
+          <div class="rg-missing">Empty widget — source app not in this export</div>
+          <div class="rg-count">1</div>
+          <div class="rg-chevron">▶</div>
+        </div>
+        <div class="ref-items">
+          <div class="ref-item">
+            <div class="ref-item-type">🟦</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">Yield Analysis Widget</div>
+              <div class="ref-item-loc">Step 3: OEE Dashboard › Analytics Widget (empty — data source app missing)</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 3 › Yield Analysis Widget')">Open in Editor ↗</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EDGE DEVICES group -->
+      <div class="ref-group" data-type="edge">
+        <div class="ref-group-hd" onclick="toggleGroup(this)">
+          <div class="rg-icon">📡</div>
+          <div class="rg-title">Edge Devices</div>
+          <div class="rg-missing">Missing on this instance: <strong>Barcode Scanner D1</strong></div>
+          <div class="rg-count">1</div>
+          <div class="rg-chevron">▶</div>
+        </div>
+        <div class="ref-items">
+          <div class="ref-item">
+            <div class="ref-item-type">⚡</div>
+            <div class="ref-item-info">
+              <div class="ref-item-name">On Scan Received</div>
+              <div class="ref-item-loc">Step 1: Inspection Form › Device Trigger</div>
+            </div>
+            <div class="ref-item-link" onclick="deepLink('Step 1 › Device Trigger')">Open in Editor ↗</div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /.modal-body -->
+
+    <div class="modal-ft">
+      <div class="modal-ft-left">
+        <span>⚠️ <strong>14</strong> broken references across this app</span>
+      </div>
+      <div class="modal-ft-right">
+        <button class="btn btn-secondary" onclick="closeModal('overlay-m1')">Close &amp; Fix Later</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════
+     M2 MODAL — Import Export Wizard
+════════════════════════════════════════════════════════ -->
+<div class="overlay hidden" id="overlay-m2">
+  <div class="modal modal-wide" id="modal-m2">
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-hd-icon">🗺</div>
+        <div>
+          <div class="modal-title">Import Export Wizard</div>
+          <div class="modal-subtitle">Quality Inspection v2.3 · Imported from dev.tulip.co · Remap broken references below</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-secondary btn-sm" onclick="showPrintPanel()">🖨 Print Report</button>
+        <button class="btn btn-ghost" onclick="closeModal('overlay-m2')">✕</button>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div style="padding:10px 24px 0;flex-shrink:0;">
+      <div class="prog-row">
+        <span class="text-gray text-sm">Mapped: <strong id="m2-mapped-count">0</strong> / 14</span>
+        <div class="prog-track"><div class="prog-fill" id="m2-prog-fill" style="width:0%"></div></div>
+        <span class="text-gray text-sm" id="m2-prog-pct">0%</span>
+      </div>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <div class="chip active" onclick="filterM2('all', this)">All <span class="cnt">14</span></div>
+      <div class="chip" onclick="filterM2('machines', this)">🔧 Machines <span class="cnt">6</span></div>
+      <div class="chip" onclick="filterM2('stations', this)">📍 Stations <span class="cnt">3</span></div>
+      <div class="chip" onclick="filterM2('users', this)">👤 User Groups <span class="cnt">1</span></div>
+      <div class="chip" onclick="filterM2('crossapp', this)">🔗 Cross-App <span class="cnt">2</span></div>
+      <div class="chip" onclick="filterM2('analytics', this)">📊 Analytics <span class="cnt">1</span></div>
+      <div class="chip" onclick="filterM2('edge', this)">📡 Edge <span class="cnt">1</span></div>
+    </div>
+
+    <!-- Print panel (hidden by default) -->
+    <div class="print-panel hidden" id="m2-print-panel">
+      <div class="print-panel-hd">
+        <span>📋 Remapping Report — Quality Inspection v2.3</span>
+        <button class="btn btn-secondary btn-sm" onclick="hidePrintPanel()">✕ Close</button>
+      </div>
+      <div style="font-size:11px;color:var(--gray);margin-bottom:10px;">Generated: <span id="print-date"></span> · Imported from: dev.tulip.co · User: Olga Stroilova</div>
+      <table class="print-table" id="m2-print-table">
+        <thead>
+          <tr>
+            <th>Asset Type</th>
+            <th>Name</th>
+            <th>Old Mapping (Source)</th>
+            <th>New Mapping (Target)</th>
+            <th>Status</th>
+            <th>Location</th>
+          </tr>
+        </thead>
+        <tbody id="m2-print-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- Mapping table body -->
+    <div class="modal-body" id="m2-modal-body">
+      <table class="mtable" id="m2-table">
+        <thead>
+          <tr>
+            <th style="width:120px">Asset Type</th>
+            <th style="width:160px">Old Mapping <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#9CA3AF">(Source)</span></th>
+            <th style="width:190px">New Mapping <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#9CA3AF">(Target)</span></th>
+            <th style="width:100px">Status</th>
+            <th>Name / Location</th>
+          </tr>
+        </thead>
+        <tbody id="m2-tbody">
+          <!-- Injected by JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <div class="modal-ft">
+      <div class="modal-ft-left">
+        <span id="m2-ft-status">Select new mappings above — status updates to <strong>Pending</strong>, then <strong>Mapped</strong> on Save</span>
+      </div>
+      <div class="modal-ft-right">
+        <button class="btn btn-secondary" onclick="closeModal('overlay-m2')">Close</button>
+        <button class="btn btn-primary" id="m2-save-btn" onclick="saveM2Mappings()">Save Mappings</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════
+     M3 MODAL — Smart Mapper
+════════════════════════════════════════════════════════ -->
+<div class="overlay hidden" id="overlay-m3">
+  <div class="modal modal-wide" id="modal-m3">
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-hd-icon" style="background:var(--purple-light);color:var(--purple);">🧠</div>
+        <div>
+          <div class="modal-title">Import Export Wizard <span class="auto-tag" style="font-size:10px;font-weight:800;margin-left:6px;">SMART MAPPER</span></div>
+          <div class="modal-subtitle">Quality Inspection v2.4 · Re-import · 11/14 auto-filled from v2.3 mappings — review and save</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="btn btn-secondary btn-sm">🖨 Print Report</button>
+        <button class="btn btn-ghost" onclick="closeModal('overlay-m3')">✕</button>
+      </div>
+    </div>
+
+    <div class="callout callout-purple" style="margin:12px 24px 0;padding:9px 12px;">
+      <span class="callout-icon">🧠</span>
+      <div><strong>Smart Mapper active</strong> — 11 references were auto-filled based on your mappings from v2.3. 3 references are new and require manual selection. Review all auto-fills, then click Save.</div>
+    </div>
+
+    <!-- Progress -->
+    <div style="padding:10px 24px 0;flex-shrink:0;">
+      <div class="prog-row">
+        <span class="text-gray text-sm">Ready: <strong id="m3-mapped-count">11</strong> / 14</span>
+        <div class="prog-track"><div class="prog-fill" id="m3-prog-fill" style="width:78.5%;background:var(--purple)"></div></div>
+        <span class="text-gray text-sm" id="m3-prog-pct">79%</span>
+      </div>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <div class="chip active" onclick="filterM3('all', this)">All <span class="cnt" style="background:var(--gray);">14</span></div>
+      <div class="chip" onclick="filterM3('needs', this)">⚠️ Needs Input <span class="cnt">3</span></div>
+      <div class="chip" onclick="filterM3('auto', this)">🧠 Auto-filled <span class="cnt" style="background:var(--purple);">11</span></div>
+    </div>
+
+    <div class="modal-body" id="m3-modal-body">
+      <table class="mtable" id="m3-table">
+        <thead>
+          <tr>
+            <th style="width:120px">Asset Type</th>
+            <th style="width:160px">Old Mapping <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#9CA3AF">(Source)</span></th>
+            <th style="width:200px">New Mapping <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#9CA3AF">(Target)</span></th>
+            <th style="width:110px">Status</th>
+            <th>Name / Location</th>
+          </tr>
+        </thead>
+        <tbody id="m3-tbody">
+          <!-- Injected by JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <div class="modal-ft">
+      <div class="modal-ft-left">
+        <span id="m3-ft-status">⚠️ 3 references still need manual selection before saving</span>
+      </div>
+      <div class="modal-ft-right">
+        <button class="btn btn-secondary" onclick="closeModal('overlay-m3')">Close</button>
+        <button class="btn btn-primary" id="m3-save-btn" onclick="saveM3Mappings()">Save &amp; Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════════════
+     DEEP LINK TOAST
+════════════════════════════════════════════════════════ -->
+<div id="toast" style="
+  position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+  background:#1F2937; color:white; padding:10px 18px; border-radius:8px;
+  font-size:13px; font-weight:500; z-index:999; opacity:0; transition:opacity .2s;
+  pointer-events:none;
+"></div>
+
+
+<script>
+
+// ── DATA ─────────────────────────────────────────────
+
+const M2_ROWS = [
+  // Machines
+  { id:'m1', type:'machines', typeLabel:'🔧 Machine', oldName:'Injection Molding Line 1', options:['— Select —','Injection Molding 12','Injection Molding 13','Extrusion Line A','Press Cell 4'], name:'On Machine Attribute Change', loc:'Step 2 › Attribute Trigger', status:'broken' },
+  { id:'m2', type:'machines', typeLabel:'🔧 Machine', oldName:'Injection Molding Line 1', options:['— Select —','Injection Molding 12','Injection Molding 13','Extrusion Line A','Press Cell 4'], name:'On Machine Status Change', loc:'Step 2 › Status Trigger', status:'broken' },
+  { id:'m3', type:'machines', typeLabel:'🔧 Machine', oldName:'Injection Molding Line 1', options:['— Select —','Injection Molding 12','Injection Molding 13','Extrusion Line A','Press Cell 4'], name:'Machine Status Widget', loc:'Step 2 › Widget', status:'broken' },
+  { id:'m4', type:'machines', typeLabel:'🔧 Machine', oldName:'Injection Molding Line 1', options:['— Select —','Injection Molding 12','Injection Molding 13','Extrusion Line A','Press Cell 4'], name:'Machine Timeline Widget', loc:'Step 3 › Widget', status:'broken' },
+  { id:'m5', type:'machines', typeLabel:'🔧 Machine', oldName:'Injection Molding Line 1', options:['— Select —','Injection Molding 12','Injection Molding 13','Extrusion Line A','Press Cell 4'], name:'machineRef (Variable)', loc:'App Variable', status:'broken' },
+  { id:'m6', type:'machines', typeLabel:'🔧 Machine', oldName:'Injection Molding Line 1', options:['— Select —','Injection Molding 12','Injection Molding 13','Extrusion Line A','Press Cell 4'], name:'currentStationId (Variable)', loc:'App Variable', status:'broken' },
+  // Stations
+  { id:'s1', type:'stations', typeLabel:'📍 Station', oldName:'QC Station A', options:['— Select —','QC Station Alpha','QC Station Beta','Assembly Station 5'], name:'On Complete at Station', loc:'Step 1 › Completion Trigger', status:'broken' },
+  { id:'s2', type:'stations', typeLabel:'📍 Station', oldName:'Assembly Line 2', options:['— Select —','Assembly Line 7','Assembly Line 8','Assembly Station 5'], name:'On Complete at Station', loc:'Step 4 › Completion Trigger', status:'broken' },
+  { id:'s3', type:'stations', typeLabel:'📍 Station', oldName:'QC Station A', options:['— Select —','QC Station Alpha','QC Station Beta','Assembly Station 5'], name:'Navigate to Station', loc:'Step 5 › Navigation Trigger', status:'broken' },
+  // User Groups
+  { id:'u1', type:'users', typeLabel:'👤 User Group', oldName:'QC Approvers', options:['— Select —','Production Approvers','Quality Managers','All Supervisors'], name:'E-Signature Widget', loc:'Step 4 › Approval Widget', status:'broken' },
+  // Cross-app
+  { id:'c1', type:'crossapp', typeLabel:'🔗 Cross-App', oldName:'Batch Tracking App', options:['— Select —','Batch Tracking v2','Lot Control App','WIP Tracker'], name:'Navigate to App: Batch Tracking', loc:'Step 1 › Navigation Trigger', status:'broken' },
+  { id:'c2', type:'crossapp', typeLabel:'🔗 Cross-App', oldName:'Batch Tracking App', options:['— Select —','Batch Tracking v2','Lot Control App','WIP Tracker'], name:'Create Record in Batch App', loc:'Step 5 › Data Trigger', status:'broken' },
+  // Analytics
+  { id:'a1', type:'analytics', typeLabel:'📊 Analytics', oldName:'Yield Analysis (dev.tulip.co)', options:['— Select —','Yield Analysis 2024','OEE Analytics','Quality KPI Board'], name:'Yield Analysis Widget', loc:'Step 3 › Analytics Widget', status:'broken' },
+  // Edge
+  { id:'e1', type:'edge', typeLabel:'📡 Edge Device', oldName:'Barcode Scanner D1', options:['— Select —','Barcode Scanner P1','Barcode Scanner P2','RFID Reader 1'], name:'On Scan Received', loc:'Step 1 › Device Trigger', status:'broken' },
+];
+
+// M3 auto-filled state (11 auto, 3 new)
+const M3_ROWS = M2_ROWS.map((r, i) => {
+  const autoMap = {
+    'm1': 'Injection Molding 12', 'm2': 'Injection Molding 12',
+    'm3': 'Injection Molding 12', 'm4': 'Injection Molding 12',
+    'm5': 'Injection Molding 12', 'm6': 'Injection Molding 12',
+    's1': 'QC Station Alpha',
+    'u1': 'Production Approvers',
+    'c1': 'Batch Tracking v2', 'c2': 'Batch Tracking v2',
+    'e1': 'Barcode Scanner P1',
+  };
+  return { ...r, autoValue: autoMap[r.id] || null, isNew: !autoMap[r.id] };
+});
+
+// State
+const m2State = {}; // id -> selected value
+const m3State = {}; // id -> selected value
+
+// ── PANE NAVIGATION ────────────────────────────────
+
+function showPane(id, tabEl) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.m-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('pane-' + id).classList.add('active');
+  tabEl.classList.add('active');
+
+  const scenarios = {
+    m1: 'An app builder just imported "Quality Inspection v2.3" from dev.tulip.co → production.tulip.co. Import completed — broken references discovered and surfaced automatically.',
+    m2: 'M2: The wizard is now standalone. Old source names are embedded in the export archive. Builder remaps references inline; auto-propagation fills duplicates. Print report for compliance.',
+    m3: 'M3: Builder re-imports v2.4. Smart Mapper auto-fills 11/14 references from the v2.3 mapping session. 3 new references need manual input. Publish is blocked until all resolved.'
+  };
+  document.getElementById('scenario-text').textContent = scenarios[id];
+}
+
+// ── MODAL OPEN/CLOSE ───────────────────────────────
+
+function closeModal(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+
+function showM1Modal(mode) {
+  const overlay = document.getElementById('overlay-m1');
+  const success = document.getElementById('m1-success');
+  const filterBar = document.getElementById('m1-filter-bar');
+  const sub = document.getElementById('m1-modal-sub');
+  const groups = document.querySelectorAll('#m1-modal-body .ref-group');
+  const ft = document.querySelector('#overlay-m1 .modal-ft');
+
+  if (mode === 'clean') {
+    success.classList.remove('hidden');
+    filterBar.classList.add('hidden');
+    groups.forEach(g => g.classList.add('hidden'));
+    sub.textContent = 'Quality Inspection v2.3 · No issues found · Ready to publish';
+    ft.querySelector('.modal-ft-left span').textContent = '✅ All references are healthy';
+  } else {
+    success.classList.add('hidden');
+    filterBar.classList.remove('hidden');
+    groups.forEach(g => g.classList.remove('hidden'));
+    sub.textContent = 'Quality Inspection v2.3 · 14 broken references · Imported just now';
+    ft.querySelector('.modal-ft-left span').innerHTML = '⚠️ <strong>14</strong> broken references across this app';
+  }
+
+  overlay.classList.remove('hidden');
+}
+
+// ── M1 INTERACTIONS ────────────────────────────────
+
+function filterM1(type, el) {
+  document.querySelectorAll('#overlay-m1 .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  const groups = document.querySelectorAll('#m1-modal-body .ref-group');
+  groups.forEach(g => {
+    if (type === 'all' || g.dataset.type === type) g.classList.remove('hidden');
+    else g.classList.add('hidden');
+  });
+}
+
+function toggleGroup(hd) {
+  const items = hd.nextElementSibling;
+  const chevron = hd.querySelector('.rg-chevron');
+  const open = items.classList.toggle('open');
+  chevron.classList.toggle('open', open);
+}
+
+function deepLink(location) {
+  showToast('Opening App Editor → ' + location);
+}
+
+function dismissBanner(id) {
+  document.getElementById(id).classList.add('hidden');
+}
+
+// ── M2 SETUP & INTERACTIONS ───────────────────────
+
+function showM2Modal() {
+  buildM2Table();
+  document.getElementById('overlay-m2').classList.remove('hidden');
+  updateM2Progress();
+}
+
+function buildM2Table() {
+  const tbody = document.getElementById('m2-tbody');
+  tbody.innerHTML = '';
+  let lastType = null;
+
+  M2_ROWS.forEach((row) => {
+    if (row.type !== lastType) {
+      const tr = document.createElement('tr');
+      tr.className = 'group-hd';
+      tr.dataset.type = row.type;
+      const labels = { machines:'🔧 Machines', stations:'📍 Stations', users:'👤 User Groups', crossapp:'🔗 Cross-App References', analytics:'📊 Analytics', edge:'📡 Edge Devices' };
+      tr.innerHTML = `<td colspan="5">${labels[row.type]}</td>`;
+      tbody.appendChild(tr);
+      lastType = row.type;
+    }
+
+    const state = m2State[row.id];
+    const status = !state ? 'broken' : (state === '__saved__' ? 'mapped' : 'pending');
+
+    const tr = document.createElement('tr');
+    tr.dataset.rowid = row.id;
+    tr.dataset.type = row.type;
+
+    const opts = row.options.map(o => `<option value="${o}" ${(state && state !== '__saved__' && state === o) ? 'selected' : ''}>${o}</option>`).join('');
+
+    tr.innerHTML = `
+      <td><span class="sbadge sbadge-${status}">${row.typeLabel.split(' ')[0]} ${status === 'broken' ? '● Broken' : status === 'pending' ? '◑ Pending' : '✓ Mapped'}</span></td>
+      <td class="text-sm text-gray">${row.oldName}</td>
+      <td><select class="mselect ${state && state !== '__saved__' ? 'has-value' : ''} ${state === '__saved__' ? 'is-mapped' : ''}" onchange="onM2Select('${row.id}', this.value)" ${state === '__saved__' ? 'disabled' : ''}>
+        ${state === '__saved__' ? `<option>${m2State['__final__' + row.id] || 'Mapped'}</option>` : opts}
+      </select></td>
+      <td><span class="sbadge sbadge-${status}">${status === 'broken' ? '● Broken' : status === 'pending' ? '◑ Pending' : '✓ Mapped'}</span></td>
+      <td class="text-sm"><div style="font-weight:500">${row.name}</div><div style="color:var(--gray)">${row.loc}</div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function onM2Select(rowId, value) {
+  if (!value || value === '— Select —') {
+    delete m2State[rowId];
+  } else {
+    m2State[rowId] = value;
+    // Auto-propagate: find same oldName, same type
+    const thisRow = M2_ROWS.find(r => r.id === rowId);
+    M2_ROWS.forEach(r => {
+      if (r.id !== rowId && r.type === thisRow.type && r.oldName === thisRow.oldName && !m2State[r.id]) {
+        m2State[r.id] = value;
+      }
+    });
+  }
+  buildM2Table();
+  updateM2Progress();
+
+  if (Object.keys(m2State).length > 0) {
+    showToast('Auto-applied to all "' + M2_ROWS.find(r=>r.id===rowId)?.oldName + '" references');
+  }
+}
+
+function updateM2Progress() {
+  const total = M2_ROWS.length;
+  const filled = Object.keys(m2State).filter(k => !k.startsWith('__final__') && m2State[k] && m2State[k] !== '__saved__').length
+    + M2_ROWS.filter(r => m2State[r.id] === '__saved__').length;
+  const pct = Math.round((filled / total) * 100);
+  document.getElementById('m2-mapped-count').textContent = filled;
+  document.getElementById('m2-prog-fill').style.width = pct + '%';
+  document.getElementById('m2-prog-pct').textContent = pct + '%';
+
+  const pending = M2_ROWS.filter(r => m2State[r.id] && m2State[r.id] !== '__saved__').length;
+  if (pending > 0) {
+    document.getElementById('m2-ft-status').innerHTML = `<strong>${pending}</strong> pending — click Save to apply all mappings`;
+  } else if (filled === total) {
+    document.getElementById('m2-ft-status').innerHTML = `✅ All references mapped — ready to save`;
+  } else {
+    document.getElementById('m2-ft-status').textContent = 'Select new mappings above — status updates to Pending, then Mapped on Save';
+  }
+}
+
+function saveM2Mappings() {
+  const pending = M2_ROWS.filter(r => m2State[r.id] && m2State[r.id] !== '__saved__');
+  if (pending.length === 0) { showToast('No pending mappings to save'); return; }
+
+  pending.forEach(r => {
+    m2State['__final__' + r.id] = m2State[r.id];
+    m2State[r.id] = '__saved__';
+  });
+
+  buildM2Table();
+  updateM2Progress();
+
+  const saved = M2_ROWS.filter(r => m2State[r.id] === '__saved__').length;
+  showToast('✅ ' + pending.length + ' mapping(s) saved and applied');
+  document.getElementById('m2-ft-status').innerHTML = `✅ <strong>${saved}</strong> references mapped`;
+}
+
+function filterM2(type, el) {
+  document.querySelectorAll('#overlay-m2 .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('#m2-tbody tr').forEach(tr => {
+    if (type === 'all' || tr.dataset.type === type) tr.classList.remove('hidden');
+    else tr.classList.add('hidden');
+  });
+}
+
+function showPrintPanel() {
+  const panel = document.getElementById('m2-print-panel');
+  panel.classList.remove('hidden');
+  document.getElementById('print-date').textContent = new Date().toLocaleString();
+
+  const tbody = document.getElementById('m2-print-tbody');
+  tbody.innerHTML = '';
+  M2_ROWS.forEach(r => {
+    const finalVal = m2State['__final__' + r.id] || m2State[r.id] || '—';
+    const statusRaw = !m2State[r.id] ? 'Broken' : (m2State[r.id] === '__saved__' ? 'Mapped' : 'Pending');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.typeLabel}</td><td>${r.name}</td><td>${r.oldName}</td><td>${finalVal !== '__saved__' ? finalVal : m2State['__final__' + r.id] || '—'}</td><td>${statusRaw}</td><td>${r.loc}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function hidePrintPanel() {
+  document.getElementById('m2-print-panel').classList.add('hidden');
+}
+
+// ── M3 SETUP & INTERACTIONS ───────────────────────
+
+function showM3Modal() {
+  // Init m3State with auto-filled values
+  M3_ROWS.forEach(r => {
+    if (r.autoValue && !m3State[r.id]) m3State[r.id] = r.autoValue;
+  });
+  buildM3Table();
+  document.getElementById('overlay-m3').classList.remove('hidden');
+  updateM3Progress();
+}
+
+function buildM3Table() {
+  const tbody = document.getElementById('m3-tbody');
+  tbody.innerHTML = '';
+  let lastType = null;
+
+  M3_ROWS.forEach((row) => {
+    if (row.type !== lastType) {
+      const tr = document.createElement('tr');
+      tr.className = 'group-hd';
+      tr.dataset.type = row.type;
+      const labels = { machines:'🔧 Machines', stations:'📍 Stations', users:'👤 User Groups', crossapp:'🔗 Cross-App References', analytics:'📊 Analytics', edge:'📡 Edge Devices' };
+      tr.innerHTML = `<td colspan="5">${labels[row.type]}</td>`;
+      tbody.appendChild(tr);
+      lastType = row.type;
+    }
+
+    const curVal = m3State[row.id];
+    const isSaved = curVal === '__saved__';
+    const finalVal = m3State['__final__' + row.id];
+    const displayVal = isSaved ? finalVal : curVal;
+    const isAuto = row.autoValue && !row.isNew && !isSaved;
+    const statusLabel = !curVal ? 'broken' : (isSaved ? 'mapped' : 'pending');
+
+    const tr = document.createElement('tr');
+    tr.dataset.rowid = row.id;
+    tr.dataset.type = row.type;
+    tr.dataset.isauto = isAuto ? 'true' : 'false';
+    tr.dataset.isnew = row.isNew ? 'true' : 'false';
+
+    const opts = row.options.map(o => `<option value="${o}" ${(curVal && !isSaved && curVal === o) ? 'selected' : ''}>${o}</option>`).join('');
+
+    const autoIndicator = isAuto ? ` <span class="auto-tag">AUTO</span>` : (row.isNew ? ` <span style="font-size:9px;font-weight:700;background:var(--amber-light);color:var(--amber);border-radius:6px;padding:1px 5px;text-transform:uppercase;">NEW</span>` : '');
+
+    tr.innerHTML = `
+      <td><span class="sbadge sbadge-${statusLabel}">${row.typeLabel.split(' ')[0]} ${statusLabel === 'broken' ? '● Broken' : statusLabel === 'pending' ? '◑ Pending' : '✓ Mapped'}</span>${autoIndicator}</td>
+      <td class="text-sm text-gray">${row.oldName}</td>
+      <td><select class="mselect ${curVal && !isSaved ? 'has-value' : ''} ${isSaved ? 'is-mapped' : ''}" onchange="onM3Select('${row.id}', this.value)" ${isSaved ? 'disabled' : ''}>
+        ${isSaved ? `<option>${displayVal}</option>` : opts}
+      </select></td>
+      <td><span class="sbadge sbadge-${statusLabel}">${statusLabel === 'broken' ? '● Broken' : statusLabel === 'pending' ? '◑ Pending' : '✓ Mapped'}</span></td>
+      <td class="text-sm"><div style="font-weight:500">${row.name}</div><div style="color:var(--gray)">${row.loc}</div></td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function onM3Select(rowId, value) {
+  if (!value || value === '— Select —') delete m3State[rowId];
+  else {
+    m3State[rowId] = value;
+    const thisRow = M3_ROWS.find(r => r.id === rowId);
+    M3_ROWS.forEach(r => {
+      if (r.id !== rowId && r.type === thisRow.type && r.oldName === thisRow.oldName && !m3State[r.id]) {
+        m3State[r.id] = value;
+      }
+    });
+  }
+  buildM3Table();
+  updateM3Progress();
+}
+
+function updateM3Progress() {
+  const total = M3_ROWS.length;
+  const filled = M3_ROWS.filter(r => m3State[r.id] && m3State[r.id] !== '__saved__').length
+    + M3_ROWS.filter(r => m3State[r.id] === '__saved__').length;
+  const pct = Math.round((filled / total) * 100);
+  document.getElementById('m3-mapped-count').textContent = filled;
+  document.getElementById('m3-prog-fill').style.width = pct + '%';
+  document.getElementById('m3-prog-pct').textContent = pct + '%';
+
+  const remaining = M3_ROWS.filter(r => !m3State[r.id]).length;
+  if (remaining > 0) {
+    document.getElementById('m3-ft-status').innerHTML = `⚠️ <strong>${remaining}</strong> references still need manual selection before saving`;
+    document.getElementById('m3-save-btn').disabled = true;
+  } else {
+    document.getElementById('m3-ft-status').innerHTML = `✅ All references ready — click Save & Apply`;
+    document.getElementById('m3-save-btn').disabled = false;
+  }
+}
+
+function saveM3Mappings() {
+  M3_ROWS.forEach(r => {
+    if (m3State[r.id] && m3State[r.id] !== '__saved__') {
+      m3State['__final__' + r.id] = m3State[r.id];
+      m3State[r.id] = '__saved__';
+    }
+  });
+  buildM3Table();
+  updateM3Progress();
+  document.getElementById('m3-ft-status').innerHTML = `✅ All mappings saved — app is ready to publish`;
+
+  // Unlock publish button
+  const publishBtn = document.getElementById('m3-publish-btn');
+  if (publishBtn) {
+    publishBtn.disabled = false;
+    publishBtn.closest('.tip').querySelector('.tiptext').textContent = 'All references mapped — safe to publish';
+  }
+  showToast('✅ All mappings applied — Publish is now unlocked');
+  setTimeout(() => closeModal('overlay-m3'), 1200);
+}
+
+function filterM3(type, el) {
+  document.querySelectorAll('#overlay-m3 .chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('#m3-tbody tr').forEach(tr => {
+    if (type === 'all') { tr.classList.remove('hidden'); return; }
+    if (type === 'auto' && tr.dataset.isauto === 'true') { tr.classList.remove('hidden'); return; }
+    if (type === 'needs' && (tr.dataset.isnew === 'true' || (!m3State[tr.dataset.rowid] && tr.dataset.rowid))) { tr.classList.remove('hidden'); return; }
+    if (tr.className === 'group-hd') { tr.classList.remove('hidden'); return; }
+    tr.classList.add('hidden');
+  });
+}
+
+// ── ADMIN TOGGLE ───────────────────────────────────
+
+function toggleAdmin() {
+  const tog = document.getElementById('m3-admin-toggle');
+  const isOn = tog.classList.toggle('on');
+  const publishBtn = document.getElementById('m3-publish-btn');
+  const callout = document.querySelector('#pane-m3 .callout-red');
+
+  if (!isOn) {
+    // Admin turned off blocking — allow publish
+    publishBtn.disabled = false;
+    callout.classList.add('hidden');
+    showToast('Publishing guardrail disabled — builders can publish with broken refs');
+  } else {
+    const allSaved = M3_ROWS.every(r => m3State[r.id] === '__saved__');
+    if (!allSaved) {
+      publishBtn.disabled = true;
+      callout.classList.remove('hidden');
+    }
+    showToast('Publishing guardrail enabled');
+  }
+}
+
+// ── TOAST ──────────────────────────────────────────
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2400);
+}
+
+// Init
+document.addEventListener('DOMContentLoaded', () => {
+  // Open first group in M1 by default — already done via HTML
+});
+
+</script>
+</body>
+</html>
